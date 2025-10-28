@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="960" y="260" font-size="48" font-family="Arial" text-anchor="middle" fill="#111">WeTune — 语义化能耗协商器</text>
+  <text x="960" y="340" font-size="28" font-family="Arial" text-anchor="middle" fill="#333">面向多人共享空间的公平节能解决方案</text>
+  <text x="960" y="420" font-size="20" font-family="Arial" text-anchor="middle" fill="#666">团队：WeTune 团队  ·  学校：南京航空航天大学金城学院</text>
+</svg>

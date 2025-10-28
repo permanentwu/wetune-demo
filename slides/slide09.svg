@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="140" y="120" font-size="36" font-family="Arial" fill="#111">演示结果与指标</text>
+  <text x="140" y="200" font-size="20" font-family="Arial" fill="#333">示例指标：手动遥控次数下降、平均满意度、能耗估算变化</text>
+  <text x="140" y="260" font-size="18" font-family="Arial" fill="#666">请在实际试点中替换为真实统计数据。</text>
+</svg>

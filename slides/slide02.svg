@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="140" y="120" font-size="36" font-family="Arial" fill="#111">问题与动机</text>
+  <text x="140" y="200" font-size="22" font-family="Arial" fill="#333">• 多用户环境调节冲突（遥控频繁切换）</text>
+  <text x="140" y="240" font-size="22" font-family="Arial" fill="#333">• 能耗不可见，管理方难以量化节能效果</text>
+  <text x="140" y="320" font-size="20" font-family="Arial" fill="#666">WeTune 的目标：将语义偏好映射为可执行参数，生成公平且节能的控制策略</text>
+</svg>

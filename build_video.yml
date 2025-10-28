@@ -1,0 +1,52 @@
+name: Build Demo Video
+
+on:
+  push:
+    branches:
+      - 'ci/build-video'
+      - 'main'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg imagemagick librsvg2-bin curl
+
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install gTTS pydub
+
+      - name: Run build script
+        run: |
+          chmod +x ./build_video_auto.sh
+          ./build_video_auto.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wetune-demo-video
+          path: video_build/final_compressed.mp4
+
+      - name: Upload to transfer.sh (public temporary link)
+        run: |
+          if [ -f video_build/final_compressed.mp4 ]; then
+            URL=$(curl --upload-file video_build/final_compressed.mp4 https://transfer.sh/final_compressed.mp4)
+            echo "transfer_url=$URL" >> $GITHUB_OUTPUT
+            echo "Uploaded to transfer.sh: $URL"
+          else
+            echo "file not found" >&2
+            exit 1
+          fi

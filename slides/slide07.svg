@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="140" y="120" font-size="36" font-family="Arial" fill="#111">优化器与 Pareto 展示</text>
+  <text x="140" y="200" font-size="20" font-family="Arial" fill="#333">优化目标：min α·Energy + β·Σ d_i；输出候选解并绘制能耗 vs 满意度曲线</text>
+  <rect x="200" y="360" width="1520" height="360" fill="#fff" stroke="#eee"/>
+  <text x="960" y="540" font-size="20" font-family="Arial" text-anchor="middle" fill="#222">（此处可替换为现场生成的 Pareto 曲线图片）</text>
+</svg>
