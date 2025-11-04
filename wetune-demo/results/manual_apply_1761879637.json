@@ -1,0 +1,16 @@
+{
+  "request": {
+    "applied": {
+      "algorithm": "deterministic",
+      "energy_kwh": 1.234,
+      "explain": "based on semantic_weights",
+      "id": "cand_3",
+      "l": 0.412,
+      "satisfaction": 0.724,
+      "t": 20.6,
+      "v": 0.287
+    }
+  },
+  "applied": [],
+  "timestamp": 1761879637
+}

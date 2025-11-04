@@ -1,0 +1,31 @@
+{
+  "request": {
+    "controls": [
+      {
+        "device_id": "thermostat_01",
+        "setpoint": 23.1
+      },
+      {
+        "device_id": "vent_01",
+        "fan_speed": 0.312
+      }
+    ]
+  },
+  "applied": [
+    {
+      "device_id": "thermostat_01",
+      "applied": {
+        "device_id": "thermostat_01",
+        "setpoint": 23.1
+      }
+    },
+    {
+      "device_id": "vent_01",
+      "applied": {
+        "device_id": "vent_01",
+        "fan_speed": 0.312
+      }
+    }
+  ],
+  "timestamp": 1762097008
+}

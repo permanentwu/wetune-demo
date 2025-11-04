@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>WeTune — 语义化能耗协商器｜介绍页</title>
+  <meta name="description" content="WeTune 语义化能耗协商器 · 科技感滚动单页。封面仅项目名；下拉依次为：背景与简要功能、技术栈（前端/后端）。" />
+  <style>
+    :root{
+      --bg-0:#0b1422;
+      --grid:#12304f;
+      --txt:#e6f3ff;
+      --muted:#9fc4ff;
+      --accent:#2ec5ff;
+      --accent-2:#7c8cff;
+      --chip-bg:rgba(46,197,255,.14);
+      --panel:rgba(255,255,255,.06);
+      --panel-b:rgba(255,255,255,.10);
+      --panel-2:rgba(255,255,255,.10);
+      --shadow:0 10px 40px rgba(0,0,0,.35), 0 0 60px rgba(46,197,255,.12);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+      color:var(--txt);
+      background: radial-gradient(1200px 800px at 70% 20%, #10253f 0%, #0b1422 60%, #091120 100%);
+      overflow-x:hidden;
+      scroll-behavior:smooth;
+    }
+    /* background grid */
+    .grid::before, .grid::after{
+      content:""; position:fixed; inset:0; z-index:-2;
+      background-image:
+        linear-gradient(transparent 31px, var(--grid) 32px),
+        linear-gradient(90deg, transparent 31px, var(--grid) 32px);
+      background-size:32px 32px, 32px 32px;
+      opacity:.22;
+      mask-image: radial-gradient(1600px 900px at 50% 40%, #000 65%, transparent 100%);
+      animation: drift 28s linear infinite;
+    }
+    .grid::after{opacity:.12; transform:scale(1.02); animation-duration:36s}
+    @keyframes drift{to{transform: translate3d(-64px,-64px,0)}}
+    /* accent blobs */
+    .blob{position:fixed; filter:blur(60px); opacity:.28; pointer-events:none; z-index:-1}
+    .b1{ width:700px; height:700px; left:-120px; top:-80px; background: radial-gradient(circle at 30% 30%, #2ec5ff 0%, transparent 60%);}
+    .b2{ width:560px; height:560px; right:-120px; bottom:-120px; background: radial-gradient(circle at 70% 60%, #7c8cff 0%, transparent 60%);}
+
+    /* sticky top bar (简洁，与前端风格一致) */
+    .topbar{
+      position:sticky; top:0; z-index:5;
+      width:100%; backdrop-filter: blur(8px);
+      background: linear-gradient(180deg, rgba(8,14,26,.72), rgba(8,14,26,.18));
+      border-bottom:1px solid rgba(255,255,255,.06);
+    }
+    .topbar .inner{
+      width:min(1200px,92vw); margin:0 auto; height:56px;
+      display:flex; align-items:center; gap:14px; color:#cfe4ff;
+    }
+    .logo{
+      width:34px; height:34px; border-radius:8px;
+      background: radial-gradient(120% 120% at 0% 0%, #2ec5ff, #7c8cff 60%, #2ec5ff 100%);
+      display:grid; place-items:center; font-weight:900; color:#07273b; letter-spacing:.3px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 6px 16px rgba(46,197,255,.25);
+      margin-left:4px;
+    }
+    .brandname{font-weight:800; letter-spacing:.2px}
+    .spacer{flex:1}
+    .mini{font-size:12px; color:var(--muted)}
+    /* sections */
+    section{width:min(1200px, 92vw); margin:0 auto; padding: min(14vh,120px) 0;}
+    /* hero */
+    .hero{height:90dvh; display:grid; place-items:center;}
+    .hero .card{
+      width:min(1200px, 92vw); height:min(640px, 84vh);
+      border-radius:22px; background: linear-gradient(180deg, var(--panel), rgba(255,255,255,.03));
+      border:1px solid var(--panel-b); box-shadow: var(--shadow);
+      display:grid; place-items:center; position:relative; overflow:hidden;
+    }
+    .hero .card::before{
+      content:""; position:absolute; inset:0;
+      background: radial-gradient(900px 420px at 15% 0%, rgba(46,197,255,.20), transparent 40%),
+                  radial-gradient(700px 360px at 98% 100%, rgba(124,140,255,.16), transparent 40%);
+      pointer-events:none;
+    }
+    .brand{
+      text-align:center; padding:0 4vw;
+    }
+    .brand h1{
+      margin:0;
+      font-size: clamp(44px, 7.4vw, 92px);
+      line-height:1.04; font-weight:900; letter-spacing:.4px;
+      background: linear-gradient(90deg,#ffffff,#c9e6ff 50%,#a6c7ff);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      text-shadow: 0 2px 30px rgba(46,197,255,.18);
+    }
+
+    /* panels */
+    .panel{
+      background: var(--panel);
+      border:1px solid var(--panel-b);
+      box-shadow: var(--shadow);
+      border-radius:18px; padding:26px 26px 22px; backdrop-filter: blur(6px);
+    }
+    h2{margin:0 0 14px; font-size: clamp(22px,2.6vw,30px)}
+    p.lead{margin:8px 0 14px; color:var(--muted); font-size: clamp(15px,2.1vw,18px); line-height:1.7}
+    .flow{
+      margin:18px 0 18px; text-align:center; color:#cfe7ff; font-weight:800; letter-spacing:.3px;
+    }
+    .chips{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin: 8px 0 0;}
+    .chip{
+      padding:10px 14px; border-radius:999px; font-size:14px; letter-spacing:.3px;
+      color:#bfe9ff; background:var(--chip-bg); border: 1px solid rgba(46,197,255,.25);
+      backdrop-filter: blur(4px);
+    }
+    .grid-2{display:grid; grid-template-columns: 1fr 1fr; gap:18px; margin-top:12px;}
+    .card{
+      background: var(--panel-2); border:1px solid rgba(255,255,255,.12);
+      border-radius:16px; padding:18px 18px 16px;
+    }
+    .card h3{margin:0 0 10px; font-size: clamp(18px,2.2vw,22px)}
+    ul{margin:8px 0 0 1.1em; padding:0}
+    li{margin:6px 0; color:#d9ecff; line-height:1.6}
+    code{background: rgba(255,255,255,.08); padding:2px 6px; border-radius:6px}
+
+    /* reveal on scroll */
+    .reveal{opacity:0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease}
+    .reveal.show{opacity:1; transform: translateY(0)}
+    @media (max-width: 860px){ .grid-2{grid-template-columns: 1fr} }
+  </style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+
+  <!-- 顶部条：简洁、无多余按钮 -->
+  <div class="topbar">
+    <div class="inner">
+      <div class="logo">WT</div>
+      <div class="brandname">WeTune — 语义化能耗协商器</div>
+      <div class="spacer"></div>
+      <div class="mini"></div>
+    </div>
+  </div>
+
+  <!-- 封面：只显示项目名称（无“运行演示/向下滚动”等字样） -->
+  <section class="hero" id="top">
+    <div class="card">
+      <div class="brand">
+        <h1>WeTune — 语义化能耗协商器</h1>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第一部分：背景与简要功能（去AI化、人话） -->
+  <section aria-labelledby="sec-brief">
+    <div class="panel reveal">
+      <h2 id="sec-brief">背景与简要功能</h2>
+      <p class="lead">
+        同一间屋里，有人怕冷有人怕热，有人要亮有人要柔和。靠固定阈值很快失效，
+        纯黑箱做法也难以被接受。WeTune 的做法是：用一句话说需要，系统把“人话”变成参数，
+        几秒钟给出“省电 × 舒适 × 公平”的几套方案，点一下就生效；每一步都会留痕，方便复盘和验收。
+      </p>
+
+      <div class="flow">自然语言偏好 → 可解释候选 → 运行评估 → 一键下发 → 全链路留痕</div>
+      <div class="chips">
+        <span class="chip">听懂短句，判断升/降与力度</span>
+        <span class="chip">多套可选方案，取舍画在图上</span>
+        <span class="chip">对比运行曲线与聚合指标</span>
+        <span class="chip">一键下发并接收回执（ACK）</span>
+        <span class="chip">结果文件 + 数据库索引，随时回看</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第二部分：技术栈（通俗版，前端/后端） -->
+  <section aria-labelledby="sec-tech">
+    <div class="panel reveal">
+      <h2 id="sec-tech">技术栈</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>前端（管理端 + 客户前端）</h3>
+          <ul>
+            <li>用浏览器原生 JS + CSS，风格与系统页面统一，深色科技感</li>
+            <li>Chart.js 4.4 画散点和曲线，数据一点点更新，不卡顿</li>
+            <li>EventSource 实时更新，网络差时自动换成定时刷新</li>
+            <li>Fetch + 超时控制，按钮带加载状态，避免重复点击</li>
+            <li>可选语音输入；不开语音也能用文本直接提交</li>
+            <li>推荐值 = 设备设定 = 右侧滑块，三处始终同步</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>后端（服务与优化）</h3>
+          <ul>
+            <li>Python + Flask 提供接口；SQLite 存历史，结果文件按时间命名</li>
+            <li>语义映射以规则为主，常见短句直接命中；复杂句子有补充词表</li>
+            <li>优化用 PuLP + CBC，模型是线性/分段线性，目标是“省电+少偏差+更公平”</li>
+            <li>几秒钟出候选；设有“可复现”开关：同样输入给出同样结果</li>
+            <li>每秒推送设备影子和指标；下发后等待 ACK，并把过程写入文件和数据库</li>
+            <li>导出的 JSON 带 <code>meta</code>：随机种、参数版本、提交哈希，方便回放</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // 滚动出现动画（简洁）
+    const onScroll = () => {
+      document.querySelectorAll('.reveal').forEach(el=>{
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.85) el.classList.add('show');
+      });
+    };
+    document.addEventListener('scroll', onScroll, {passive:true});
+    window.addEventListener('load', onScroll);
+  </script>
+</body>
+</html>

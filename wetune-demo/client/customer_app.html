@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>WeTune — 智能环境客户端</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/normalize.css/normalize.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary-bg: #0f1f38;
+      --card-bg: linear-gradient(180deg, #1a2d4a, #0f2438);
+      --accent: #27e1b6;
+      --accent-hover: #1bc9a3;
+      --text-primary: #e6f9f0;
+      --text-secondary: #9fb9c7;
+      --border: rgba(255,255,255,0.08);
+      --shadow: 0 12px 40px rgba(0,0,0,0.4);
+    }
+    body { margin: 0; font-family: 'Inter', 'Segoe UI', Roboto, Arial, sans-serif; background: var(--primary-bg); color: var(--text-primary); line-height: 1.6; }
+    .wrap { max-width: 1200px; margin: 20px auto; padding: 20px; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .logo { width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, #0bb89b, #0a8dd6); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #022; font-size: 20px; box-shadow: var(--shadow); }
+    h1 { margin: 0; font-size: 24px; font-weight: 600; background: linear-gradient(135deg, #27e1b6, #0ea5a3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .sub { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: 1fr 400px; gap: 24px; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    .card, .status-card { background: var(--card-bg); padding: 24px; border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .card-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .card-title::before { content: ''; width: 4px; height: 16px; background: var(--accent); border-radius: 2px; }
+    textarea { width: 100%; height: 80px; border-radius: 12px; padding: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-primary); font-family: inherit; font-size: 14px; resize: vertical; }
+    .btn { background: linear-gradient(90deg, var(--accent), var(--accent-hover)); color: #022; border: none; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    #mic { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, #0ea5a3, #27e1b6); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; box-shadow: 0 4px 15px rgba(14,165,163,0.3); }
+    .control-row { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+    .btn-group { display: flex; gap: 8px; margin-top: 12px; }
+    #log { height: 160px; overflow: auto; padding: 12px; border-radius: 12px; background: rgba(0,0,0,0.2); font-family: 'Monaco','Menlo','Ubuntu Mono',monospace; color: #cfeeff; margin-top: 16px; font-size: 12px; border: 1px solid var(--border); }
+    .status-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .status-badge { background: rgba(39,225,182,0.1); color: var(--accent); padding: 4px 12px; border-radius: 20px; font-size: 12px; border: 1px solid rgba(39,225,182,0.2); }
+    .status-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding: 12px; background: rgba(255,255,255,0.03); border-radius: 12px; }
+    .status-label { color: var(--text-secondary); font-size: 14px; }
+    .status-value { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .sync-indicator { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+    .sync-dot.connected { background: #27e1b6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">WT</div>
+      <div style="flex: 1%;">
+        <h1>WeTune — 智能环境客户端</h1>
+        <div class="sub">语音/文本交互 · 实时状态同步 · 个性化偏好设置</div>
+      </div>
+      <div class="sync-indicator">
+        <div class="sync-dot" id="syncDot"></div>
+        <span id="syncLabel">同步: 未连接</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">语音 / 文本交互</div>
+        <div class="control-row">
+          <div id="mic" title="点击开始语音识别">🎤</div>
+          <button id="btnListen" class="btn">开始录音</button>
+          <button id="btnStop" class="btn-secondary">停止</button>
+        </div>
+        <textarea id="textIn" placeholder="请输入您的需求，例如：我有点热 / 我有点冷。点击“发送文本”或“提交偏好”。"></textarea>
+        <div class="btn-group">
+          <button id="btnSendText" class="btn">发送文本（语义执行）</button>
+          <button id="btnSubmitPref" class="btn-secondary" title="提交偏好并立即根据冷热语义调整温度">提交偏好</button>
+        </div>
+
+        <div style="margin-top:20px;">
+          <div class="card-title">系统回复</div>
+          <div class="status-item" style="min-height:48px;">
+            <div class="status-value" id="replyText" style="font-size:16px; font-weight:500;">—</div>
+          </div>
+        </div>
+
+        <div style="margin-top:20px;">
+          <div class="card-title">交互日志</div>
+          <div id="log" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="status-card">
+        <div class="status-header">
+          <div class="card-title" style="margin:0">实时环境状态</div>
+          <div class="status-badge">实时更新</div>
+        </div>
+
+        <div id="stateInner">
+          <div class="status-item">
+            <div class="status-label">🌡️ 温度</div>
+            <div class="status-value" id="curTemp">— °C</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">💡 照度</div>
+            <div class="status-value" id="curLight">— %</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">🌬️ 风速</div>
+            <div class="status-value" id="curVent">— %</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">💧 环境湿度</div>
+            <div class="status-value" id="envHum">— %</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">🧑 用户温度</div>
+            <div class="status-value" id="userTemp">— °C</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">💧 用户湿度</div>
+            <div class="status-value" id="userHum">— %</div>
+          </div>
+        </div>
+
+        <div class="sub" style="margin-top:10px">
+          说明：客户页面仅用于表达需求；实际设备调节由后台和管理端协同完成。提交“我有点热/冷”会立即调整温度。
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const logEl = document.getElementById('log');
+let _pendingLogs = [];
+let _logTimer = null;
+function log(msg){
+  _pendingLogs.push(msg);
+  if(_logTimer) clearTimeout(_logTimer);
+  _logTimer = setTimeout(()=> {
+    const batch = _pendingLogs.slice(); _pendingLogs = [];
+    batch.forEach(m=>{
+      const d = document.createElement('div');
+      d.textContent = new Date().toLocaleTimeString() + ' ' + m;
+      logEl.prepend(d);
+      const all = logEl.querySelectorAll('div');
+      if(all.length > 80){
+        for(let i = all.length - 1; i >= 80; i--) all[i].remove();
+      }
+    });
+  }, 120);
+}
+
+async function postJson(path, body){
+  const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{}) });
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+let lastStateStr = '';
+function applyDeviceUI(dev){
+  try{
+    const curStr = JSON.stringify(dev||{});
+    if(curStr === lastStateStr) return;
+    lastStateStr = curStr;
+
+    const t = dev?.thermostat_01?.current;
+    const l = dev?.light_01?.current;
+    const v = dev?.vent_01?.current;
+
+    if(typeof t === 'number') document.getElementById('curTemp').textContent = t.toFixed(1) + ' °C';
+    if(typeof l === 'number') document.getElementById('curLight').textContent = Math.round(l*100) + ' %';
+    if(typeof v === 'number') document.getElementById('curVent').textContent = Math.round(v*100) + ' %';
+
+    const h = dev?.env_01?.humidity;
+    if(typeof h !== 'undefined'){
+      document.getElementById('envHum').textContent = Math.round(Number(h)) + ' %';
+    }
+
+    const us = dev?.user_sensors || null;
+    if(us){
+      if(typeof us.temperature !== 'undefined'){
+        document.getElementById('userTemp').textContent = Number(us.temperature).toFixed(1) + ' °C';
+      }
+      if(typeof us.humidity !== 'undefined'){
+        document.getElementById('userHum').textContent = Math.round(Number(us.humidity)) + ' %';
+      }
+    }
+  }catch(e){ console.warn(e); }
+}
+
+let sse = null;
+function startSSE(){
+  try{
+    if(sse && sse.readyState === 1) return;
+    sse = new EventSource('/events');
+    sse.onopen = ()=>{
+      document.getElementById('syncLabel').textContent='同步: 已连接';
+      document.getElementById('syncDot').classList.add('connected');
+      log('SSE 已连接');
+    };
+    sse.onmessage = e=>{
+      try{
+        const payload = JSON.parse(e.data);
+        if(payload?.devices) applyDeviceUI(payload.devices);
+        if(payload?.notifications) (payload.notifications||[]).forEach(n=> log('[通知] '+n));
+      }catch(err){ console.warn('SSE parse', err); }
+    };
+    sse.onerror = ()=>{
+      document.getElementById('syncLabel').textContent='同步: 断开';
+      document.getElementById('syncDot').classList.remove('connected');
+      log('SSE 断开，重试中...');
+      try{sse.close();}catch(e){}
+      sse = null;
+      setTimeout(startSSE, 1500);
+    };
+  }catch(e){ console.warn('startSSE failed', e); }
+}
+
+/* Web Speech (可选) */
+let recognition = null;
+function setupSpeech(){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition){ log('该浏览器不支持 Web Speech API'); return; }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'zh-CN';
+  recognition.interimResults = false;
+  recognition.onstart = ()=>{ log('语音识别开始'); document.getElementById('mic').textContent='●'; };
+  recognition.onend = ()=>{ log('语音识别结束'); document.getElementById('mic').textContent='🎤'; };
+  recognition.onresult = (ev)=>{ const text = ev.results[0][0].transcript; document.getElementById('textIn').value = text; log('识别结果: '+text); };
+  recognition.onerror = (e)=>{ log('识别错误: '+e.error); };
+}
+document.getElementById('btnListen').addEventListener('click', ()=>{ if(!recognition) setupSpeech(); try{ recognition && recognition.start(); }catch(e){} });
+document.getElementById('btnStop').addEventListener('click', ()=>{ try{ recognition && recognition.stop(); }catch(e){} });
+document.getElementById('mic').addEventListener('click', ()=>{ if(!recognition) setupSpeech(); try{ recognition && recognition.start(); }catch(e){} });
+
+/* 发送文本：直接走 /voice_command，包含“我有点热/冷”会立即调温并通过 SSE/刷新反映到右侧 */
+document.getElementById('btnSendText').addEventListener('click', async ()=>{
+  const t = (document.getElementById('textIn').value || '').trim();
+  if(!t){ document.getElementById('replyText').textContent = '请输入文本内容'; return; }
+  try{
+    const j = await postJson('/voice_command', { session_id:'guest', user_id:'guest', text: t });
+    if(j.reply_text) document.getElementById('replyText').textContent = j.reply_text;
+    log('语音指令回复: ' + JSON.stringify(j));
+    try{
+      const st = await fetch('/status');
+      if(st.ok){ const sj = await st.json(); if(sj.devices) applyDeviceUI(sj.devices); }
+    }catch(_){}
+  }catch(e){
+    console.warn(e);
+    document.getElementById('replyText').textContent = '发送失败，请检查网络连接。';
+  }
+});
+
+/* 提交偏好：先保存到后台，再调用 /voice_command 触发即时调温（确保“我有点热/冷”后右侧温度立刻变化） */
+document.getElementById('btnSubmitPref').addEventListener('click', async ()=>{
+  const text = (document.getElementById('textIn').value || '').trim() || '用户口述偏好';
+  try{
+    const users = [{ id:'guest', text, satisfaction: 0.75 }];
+    const r = await postJson('/submit_preferences', { users });
+    log('提交偏好返回: ' + JSON.stringify(r));
+
+    // 追加一步：调用 voice_command 以根据冷热语义立刻调整温度
+    try{
+      const v = await postJson('/voice_command', { session_id:'guest', user_id:'guest', text });
+      log('语义执行: ' + JSON.stringify(v));
+      if(v.reply_text) document.getElementById('replyText').textContent = v.reply_text;
+      else document.getElementById('replyText').textContent = '您的偏好已提交并已执行语义调温。';
+    }catch(e){
+      document.getElementById('replyText').textContent = '已提交偏好。';
+    }
+
+    // 主动刷新一次状态（SSE 也会持续推送）
+    try{
+      const st = await fetch('/status');
+      if(st.ok){ const sj = await st.json(); if(sj.devices) applyDeviceUI(sj.devices); }
+    }catch(_){}
+  }catch(e){
+    log('提交失败 ' + (e && e.message));
+    document.getElementById('replyText').textContent = '提交失败，请重试。';
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  log('WeTune 客户端已启动');
+  try{
+    const st = await fetch('/status');
+    if(st.ok){ const sj = await st.json(); if(sj.devices) applyDeviceUI(sj.devices); }
+  }catch(_){}
+  startSSE();
+});
+</script>
+</body>
+</html>

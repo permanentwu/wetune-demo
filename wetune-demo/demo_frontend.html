@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>WeTune — 语义化能耗协商器</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/normalize.css/normalize.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#071028;
+      --panel:#0b1b2a;
+      --accent:#27e1b6;
+      --muted:#8fb6c9;
+      --glass: rgba(255,255,255,0.02);
+      --round:12px;
+      --shadow: 0 8px 30px rgba(0,0,0,0.6);
+      --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    html,body{height:100%;margin:0;font-family:var(--font);background:linear-gradient(180deg,#021223 0%, #071428 70%);color:#dff8f2}
+    .wrap{max-width:1360px;margin:18px auto;padding:18px}
+    header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+    .logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#0bb89b,#0a8dd6);display:flex;align-items:center;justify-content:center;font-weight:700;color:#022;box-shadow:var(--shadow)}
+    h1{margin:0;font-size:20px}
+    .sub{color:var(--muted);font-size:13px;margin-top:4px}
+    .layout{display:grid;grid-template-columns:360px 1.6fr 420px;gap:18px;align-items:start}
+    @media (max-width:1200px){ .layout{ grid-template-columns:1fr; } }
+    .panel{background:linear-gradient(180deg,var(--panel), rgba(0,0,0,0.12));padding:14px;border-radius:12px;box-shadow:var(--shadow)}
+    .btn{background:linear-gradient(90deg,#0ea5a3,#6ee7b7);color:#022;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;margin:6px 6px 6px 0;font-weight:600}
+    .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .muted{color:var(--muted);font-size:13px}
+    textarea{width:100%;min-height:72px;border-radius:8px;padding:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02);color:#dff8f2}
+    .user-card{background:rgba(255,255,255,0.015);padding:10px;border-radius:8px;margin-bottom:10px}
+    .sat-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+    .sat-value{min-width:48px;text-align:right;color:var(--muted)}
+    .mapped-list{padding:8px;background:rgba(0,0,0,0.06);border-radius:6px;max-height:160px;overflow:auto}
+    .candidate-item{padding:8px;border-radius:8px;background:rgba(255,255,255,0.01);margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+    .candidate-item.hover{background:rgba(255,255,255,0.02);outline:1px solid rgba(255,255,255,0.04)}
+    .candidate-item.selected{outline:2px solid var(--accent);background:rgba(39,225,182,0.05)}
+    .log{height:220px;overflow:auto;border-radius:8px;padding:8px;background:rgba(0,0,0,0.06);font-family:monospace;color:#cfeeff}
+    .steps{display:flex;gap:8px;flex-wrap:wrap}
+    .step{padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+    .step.active{background:linear-gradient(90deg,#0ea5a3,#6ee7b7);color:#022}
+    #paretoChart, #energyChart { width:100%; height:420px !important; }
+    @media (max-width:1200px){ #paretoChart, #energyChart { height:280px !important; } }
+    #toast { position: fixed; right: 18px; bottom: 18px; z-index: 9999; }
+    .toast { background:#0b1b2a; padding:10px 14px; border-radius:8px; color:#dff8f2; box-shadow:0 6px 20px rgba(0,0,0,0.6); margin-top:8px; border:1px solid rgba(255,255,255,0.03); }
+    .loading { opacity:0.6; pointer-events:none; }
+    .small{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:6px 8px;border-radius:6px;cursor:pointer}
+    .sem-preview{font-size:12px;color:var(--muted);margin-top:6px;background:rgba(255,255,255,0.01);padding:6px;border-radius:6px}
+    .sem-keywords{color:#9be5c9;font-size:12px}
+    .kpis{display:flex;gap:8px;margin-top:10px}
+    .kpi{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;flex:1;text-align:center}
+    #compareNote{font-size:12px;color:var(--muted);margin-top:6px}
+    .compare-controls{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+    .disabled{opacity:0.5;pointer-events:none}
+    table.compare-table{width:100%;border-collapse:collapse;margin-top:8px}
+    table.compare-table th, table.compare-table td{border-bottom:1px solid rgba(255,255,255,0.04);padding:6px;font-size:13px}
+    .sync-indicator{font-size:12px;color:#9be5c9;margin-left:8px}
+    canvas { background-color: transparent !important; }
+    .device-fallback { background:#fff; color:#022; border-radius:8px; padding:12px; min-height:420px; margin-top:12px; }
+    .device-fallback-row{ display:flex; gap:12px; align-items:center; margin-bottom:10px; }
+    .device-fallback-label{ color:#567; min-width:80px; }
+    .device-fallback-val{ font-weight:700; font-size:18px; }
+    .device-fallback.dark-override{ background: linear-gradient(180deg,#0b1b2a,#0a1322) !important; color:#dff8f2 !important; border:1px solid rgba(255,255,255,0.06) !important; box-shadow: var(--shadow) !important; }
+    .device-fallback.dark-override .device-fallback-label{ color: var(--muted) !important; }
+    .device-fallback.dark-override .device-fallback-val{ color: #e8fff7 !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">WT</div>
+      <div>
+        <h1>WeTune — 语义化能耗协商器</h1>
+        <div class="sub">基于开源：Python · Flask · Chart.js（本地 demo）</div>
+      </div>
+      <div style="margin-left:auto" class="sync-indicator" id="syncStatus">同步: 未连接</div>
+    </header>
+
+    <div class="layout">
+      <!-- LEFT -->
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>演示控制</strong></div>
+          <div class="muted">自动/手动</div>
+        </div>
+
+        <div style="margin-top:10px">
+          <button id="autoRun" class="btn">自动演示（自动点击并记录）</button>
+          <button id="resetBtn" class="btn secondary">重置</button>
+        </div>
+
+        <div style="margin-top:10px">
+          <button id="btnStart" class="btn secondary">启动后台（Ping/SSE）</button>
+          <button id="btnSubmit" class="btn">提交偏好（全部）</button>
+        </div>
+
+        <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+          <button id="btnOptimize" class="btn">运行优化器</button>
+          <select id="optModeSelect" class="small" title="优化器模式">
+            <option value="deterministic">deterministic</option>
+            <option value="mock">mock</option>
+          </select>
+          <button id="btnSim" class="btn">运行并下发</button>
+        </div>
+
+        <div style="margin-top:14px; display:flex;justify-content:space-between;align-items:center">
+          <div><strong>演示步骤</strong></div><div class="muted">状态指示</div>
+        </div>
+        <div class="steps" id="stepsRow" style="margin-top:8px">
+          <div class="step" data-step="1">准备</div>
+          <div class="step" data-step="2">提交偏好</div>
+          <div class="step" data-step="3">优化求解</div>
+          <div class="step" data-step="4">运行 & 下发</div>
+          <div class="step" data-step="5">结果展示</div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>用户满意度（客户）</strong><div class="muted">添加用户并设置满意度/提交文字（示例: "凉一点", "亮一点", "通风好"）</div></div>
+          <div id="userCardsArea" style="margin-top:8px"></div>
+
+          <div style="margin-top:8px; display:flex; gap:8px">
+            <button id="addUserBtn" class="small">添加用户</button>
+            <button id="clearUsersBtn" class="small">清空用户</button>
+          </div>
+
+          <div style="margin-top:12px"><strong>后端映射（mapped）</strong><div class="muted">后端返回的权重与置信度</div></div>
+          <div id="mappedArea" class="mapped-list" style="margin-top:8px">尚未提交偏好</div>
+
+          <div style="margin-top:12px"><strong>交互日志</strong></div>
+          <div id="logArea" class="log"></div>
+        </div>
+      </div>
+
+      <!-- MIDDLE -->
+      <div>
+        <div class="panel" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>能耗 vs 满意度（Pareto）</strong></div>
+            <div class="muted">交互式选择（移动到点上会高亮候选）</div>
+          </div>
+          <canvas id="paretoChart"></canvas>
+          <div id="compareNote">多选对比：按字母 "C" 键（按住不放）然后点击候选；单击则单选。</div>
+          <div class="kpis">
+            <div class="kpi"><div class="muted">推荐温度</div><div id="kpiTemp" style="font-size:18px;font-weight:700">--</div></div>
+            <div class="kpi"><div class="muted">推荐风速</div><div id="kpiFan" style="font-size:18px;font-weight:700">--</div></div>
+            <div class="kpi"><div class="muted">推荐照度</div><div id="kpiLight" style="font-size:18px;font-weight:700">--</div></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>实时能耗曲线</strong></div>
+            <div class="muted">运行 / 后端（支持基线与候选对比）</div>
+          </div>
+          <canvas id="energyChart"></canvas>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+            <div>当前估算: <span id="energyVal">—</span> kWh</div>
+            <div class="muted">运行已完成显示</div>
+          </div>
+
+          <div class="device-fallback" id="deviceFallback">
+            <div class="device-fallback-row"><div class="device-fallback-label">温度</div><div class="device-fallback-val" id="dfTemp">— °C</div></div>
+            <div class="device-fallback-row"><div class="device-fallback-label">环境湿度</div><div class="device-fallback-val" id="dfEnvHum">— %</div></div>
+            <div class="device-fallback-row"><div class="device-fallback-label">用户温度</div><div class="device-fallback-val" id="dfUserTemp">— °C</div></div>
+            <div class="device-fallback-row"><div class="device-fallback-label">用户湿度</div><div class="device-fallback-val" id="dfUserHum">— %</div></div>
+            <div class="device-fallback-row"><div class="device-fallback-label">照度</div><div class="device-fallback-val" id="dfLight">— %</div></div>
+            <div class="device-fallback-row"><div class="device-fallback-label">风速</div><div class="device-fallback-val" id="dfVent">— %</div></div>
+            <div style="color:#666;margin-top:8px;font-size:13px">如果图表有白屏或 Chart.js 未加载，此区域会展示实时设备数值作为回退。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>候选与选择</strong></div>
+          <div class="muted">点击候选选中</div>
+        </div>
+
+        <div id="candidateList" style="margin-top:10px" class="candidate-list">当前无候选</div>
+        <div id="chosenSummary" class="chosen-summary" style="margin-top:10px">Chosen: —</div>
+
+        <div class="compare-controls">
+          <button id="btnCompareSim" class="small">对比运行结果</button>
+          <button id="btnClearCompare" class="small">清除对比</button>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+          <button id="applyBtn" class="small">应用控制</button>
+          <button id="exportBtn" class="small">导出 (JSON)</button>
+          <button id="saveServerBtn" class="small">保存到服务器</button>
+        </div>
+
+        <hr style="margin:12px 0;border-color:rgba(255,255,255,0.02)">
+
+        <div style="margin-top:8px"><strong>设备/控制面板</strong><div class="muted">温度 · 照度 · 通风（风量）</div></div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:10px">
+          <div style="font-size:28px;font-weight:700" id="tempVal">23°C</div>
+          <input id="tempRange" type="range" min="18" max="28" value="23" style="flex:1">
+        </div>
+
+        <div style="display:flex;gap:12px;align-items:center;margin-top:8px">
+          <div id="lightVal">60%</div>
+          <input id="lightRange" type="range" min="0" max="100" value="60" style="flex:1">
+        </div>
+
+        <div style="display:flex;gap:12px;align-items:center;margin-top:8px">
+          <div id="ventVal">60%</div>
+          <input id="ventRange" type="range" min="0" max="100" value="60" style="flex:1">
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <button id="applyDeviceBtn" class="small">应用控制 (设备)</button>
+        </div>
+
+        <hr style="margin:12px 0;border-color:rgba(255,255,255,0.02)">
+
+        <div style="margin-top:12px"><strong>需求汇总（根据用户偏好自动计算）</strong></div>
+        <div style="margin-top:8px">
+          <div>推荐温度：<strong id="reqTemp">--</strong></div>
+          <div>推荐风速：<strong id="reqFan">--</strong></div>
+          <div>推荐照度：<strong id="reqLight">--</strong></div>
+          <div class="muted" id="reqExplain" style="margin-top:6px"></div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+          <button id="btnCalcReq" class="small">计算推荐</button>
+          <button id="btnApplyReq" class="small">一键应用推荐</button>
+        </div>
+
+        <div style="margin-top:12px"><strong>对比表（所选候选）</strong></div>
+        <div id="compareTableArea" style="max-height:160px;overflow:auto;padding:6px;background:rgba(0,0,0,0.04);border-radius:6px;margin-top:6px"></div>
+
+        <div style="margin-top:12px"><strong>历史结果（服务器）</strong></div>
+        <div id="resultsList" style="max-height:140px;overflow:auto;padding:6px;background:rgba(0,0,0,0.04);border-radius:6px;margin-top:6px">暂无</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px">
+          <button id="refreshResults" class="small">刷新列表</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+/* ================= Utilities & state ================ */
+window.__wetune_sse_guard = window.__wetune_sse_guard || { initInProgress:false, connected:false, lastOpenTs:0, backoffMs:1000, _lastEnergyTs:0 };
+
+async function __ensureChartJs(){
+  if(window.Chart) return true;
+  try{
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
+      'https://unpkg.com/chart.js@4.4.0/dist/chart.umd.min.js'
+    ];
+    for(const u of urls){
+      await new Promise((res)=>{ const s=document.createElement('script'); s.src=u; s.onload=()=>res(true); s.onerror=()=>res(true); document.head.appendChild(s); });
+      if(window.Chart) return true;
+    }
+  }catch(e){}
+  return !!window.Chart;
+}
+
+function log(msg){
+  const area = document.getElementById('logArea');
+  const t = new Date().toLocaleTimeString();
+  const d = document.createElement('div');
+  d.textContent = `${t}  ${msg}`;
+  if(area) area.prepend(d);
+  console.log(`[LOG] ${t} ${msg}`);
+}
+function showToast(msg, timeout=3000){
+  const container = document.getElementById('toast');
+  if(!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(()=> el.remove(), timeout);
+}
+function setLoading(button, flag){
+  if(!button) return;
+  if(flag){ button.dataset.orig = button.innerText; button.innerText = '处理中...'; button.classList.add('loading'); button.disabled = true; }
+  else { button.innerText = button.dataset.orig || button.innerText; button.classList.remove('loading'); button.disabled = false; }
+}
+
+/* 方向修正辅助：热/降温 -> 设定下降；冷/升温/暖 -> 设定上升（只影响前端本地或立即反馈，不改后端协议） */
+function calcTempDeltaFromText(text){
+  const s = (text || '').toLowerCase();
+  const hotTokens = ['有点热','很热','太热','热一点','更热','热','闷','燥热'];
+  const coldTokens = ['有点冷','很冷','太冷','冷一点','更冷','冷','凉','凉快'];
+  if (s.includes('降温') || hotTokens.some(k=>s.includes(k))) return -1; // 降设定温度
+  if (s.includes('升温') || s.includes('暖') || coldTokens.some(k=>s.includes(k))) return +1; // 升设定温度
+  return 0;
+}
+function applyTempDeltaToUI(delta){
+  if(!delta) return;
+  const tr = document.getElementById('tempRange');
+  if(!tr) return;
+  let cur = Number(tr.value) || 22;
+  let next = Math.max(18, Math.min(28, Math.round((cur + delta*1.2)*10)/10));
+  tr.value = Math.round(next);
+  const tempVal = document.getElementById('tempVal');
+  if(tempVal) tempVal.textContent = Math.round(next) + '°C';
+  const reqTemp = document.getElementById('reqTemp');
+  if(reqTemp) reqTemp.textContent = next.toFixed(1) + ' °C';
+  const kpiTemp = document.getElementById('kpiTemp');
+  if(kpiTemp) kpiTemp.textContent = next.toFixed(1) + ' °C';
+}
+
+window.latestResults = window.latestResults || {};
+let backendAvailable = false;
+let sse = null;
+
+let compareKeyPressed = false;
+const COMPARE_KEY = 'c';
+
+/* ================= Networking helpers ================== */
+async function postJson(path, body){
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), 10000);
+  try{
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body || {}),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if(!res.ok){
+      const txt = await res.text();
+      throw new Error(`HTTP ${res.status}: ${txt}`);
+    }
+    return res.json();
+  }catch(e){ clearTimeout(timeout); throw e; }
+}
+
+/* ================ Backend status & SSE ============== */
+async function pingBackend(){
+  try{
+    const r = await fetch('/status');
+    const info = await r.json();
+    backendAvailable = info.ok === true;
+    window.backendAvailable = backendAvailable; // 同步到 window
+    log('后端检测: ' + (backendAvailable ? '可用' : '不可用/本地'));
+    document.getElementById('syncStatus').textContent = backendAvailable ? '同步: 已连接' : '同步: 离线(本地)';
+    showToast('后端: ' + (backendAvailable ? '已连接' : '不可用，降为本地'), 1500);
+    if(backendAvailable){
+      try{
+        if(window.__wetune_sse_guard.initInProgress) return;
+        window.__wetune_sse_guard.initInProgress = true;
+        if(sse && sse.readyState === 1){
+          window.__wetune_sse_guard.initInProgress = false;
+          return;
+        }
+        if(sse) { try{ sse.close(); }catch(e){} sse = null; }
+        sse = new EventSource('/events');
+        sse.onopen = ()=>{ document.getElementById('syncStatus').textContent='同步: 已连接'; log('SSE open'); window.__wetune_sse_guard.connected = true; window.__wetune_sse_guard.lastOpenTs = Date.now(); window.__wetune_sse_guard.backoffMs = 1000; };
+        sse.onmessage = e=>{
+          try{
+            const payload = JSON.parse(e.data);
+            if(payload){
+              if(payload.devices) updateDeviceUI(payload.devices);
+              if(payload.metrics){
+                const last = window.__wetune_sse_guard._lastEnergyTs || 0;
+                const now = Date.now();
+                if(typeof payload.metrics.last_energy !== 'undefined'){
+                  if(now - last > 700){
+                    window.__wetune_sse_guard._lastEnergyTs = now;
+                    appendEnergyPoints(payload.metrics.last_energy, 1);
+                  }
+                }
+                updateMetricsUI && updateMetricsUI(payload.metrics);
+              }
+              if(payload.notifications && payload.notifications.length){
+                payload.notifications.forEach(n=> log('[通知] ' + n));
+              }
+              if(payload.metrics && payload.metrics.mapped_summary){
+                renderMapped(payload.metrics.mapped_summary);
+              }
+            }
+          }catch(err){ console.warn('SSE parse error', err); }
+        };
+        sse.onerror = ()=>{ console.warn('SSE 错误，回退轮询'); window.__wetune_sse_guard.connected = false; try{ if(sse){ sse.close(); sse=null; } }catch(e){} const delay = Math.min(30000, (window.__wetune_sse_guard.backoffMs || 1000) * 2); window.__wetune_sse_guard.backoffMs = delay; window.__wetune_sse_guard.initInProgress = false; setTimeout(()=> startStatusPolling(), delay); };
+        window.__wetune_sse_guard.initInProgress = false;
+      }catch(err){
+        console.warn('SSE init failed', err);
+        window.__wetune_sse_guard.initInProgress = false;
+        startStatusPolling();
+      }
+    } else {
+      startStatusPolling();
+    }
+  }catch(e){
+    backendAvailable = false;
+    window.backendAvailable = backendAvailable;
+    document.getElementById('syncStatus').textContent = '同步: 离线(本地)';
+    log('后端检测失败，降为本地');
+    showToast('后端检测失败，使用本地', 2000);
+    startStatusPolling();
+  }
+}
+let pollTimer = null;
+function startStatusPolling(){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async ()=>{
+    try{
+      const r = await fetch('/status');
+      if(!r.ok) return;
+      const info = await r.json();
+      if(info.devices) updateDeviceUI(info.devices);
+      try{
+        const m = await fetch('/metrics');
+        if(m.ok){
+          const jm = await m.json();
+          updateMetricsUI(jm);
+        }
+      }catch(e){ /* ignore metrics polling failure */ }
+    }catch(e){ /* ignore */ }
+  }, 2500);
+}
+function updateDeviceUI(devices){
+    if(!devices || typeof devices !== 'object') return;
+    try{
+        if(devices.thermostat_01) {
+            const tempVal = devices.thermostat_01.current;
+            if(document.getElementById('tempRange')) { 
+                document.getElementById('tempRange').value = Math.round(tempVal);
+                document.getElementById('tempVal').textContent = Math.round(tempVal) + '°C'; 
+            }
+            if(document.getElementById('currTemp')) {
+                document.getElementById('currTemp').textContent = tempVal.toFixed(1) + '°C';
+            }
+            if(document.getElementById('dfTemp')) {
+                document.getElementById('dfTemp').textContent = tempVal.toFixed(1) + ' °C';
+            }
+            // 同步推荐展示到设定值
+            if(devices.thermostat_01.setpoint !== undefined){
+              const sp = Number(devices.thermostat_01.setpoint);
+              const reqTempEl = document.getElementById('reqTemp');
+              const kpiTemp = document.getElementById('kpiTemp');
+              if(reqTempEl) reqTempEl.textContent = sp.toFixed(1) + ' °C';
+              if(kpiTemp) kpiTemp.textContent = sp.toFixed(1) + ' °C';
+              const tempValUi = document.getElementById('tempRange');
+              if(tempValUi) tempValUi.value = Math.round(sp);
+              const displayTemp = document.getElementById('tempVal');
+              if(displayTemp) displayTemp.textContent = Math.round(sp) + '°C';
+            }
+        }
+        
+        if(devices.light_01) {
+            const lightVal = Math.round((devices.light_01.current || 0) * 100);
+            if(document.getElementById('lightRange')) { 
+                document.getElementById('lightRange').value = lightVal;
+                document.getElementById('lightVal').textContent = lightVal + '%'; 
+            }
+            if(document.getElementById('currLight')) {
+                document.getElementById('currLight').textContent = lightVal + '%';
+            }
+            if(document.getElementById('dfLight')) {
+                document.getElementById('dfLight').textContent = lightVal + ' %';
+            }
+            if(devices.light_01.dimming !== undefined){
+              const lr = document.getElementById('reqLight');
+              const kpiLight = document.getElementById('kpiLight');
+              if(lr) lr.textContent = Math.round(Number(devices.light_01.dimming) * 100) + ' %';
+              if(kpiLight) kpiLight.textContent = Math.round(Number(devices.light_01.dimming) * 100) + ' %';
+            }
+        }
+        
+        if(devices.vent_01) {
+            const ventVal = Math.round((devices.vent_01.current || 0) * 100);
+            if(document.getElementById('ventRange')) { 
+                document.getElementById('ventRange').value = ventVal;
+                document.getElementById('ventVal').textContent = ventVal + '%'; 
+            }
+            if(document.getElementById('currVent')) {
+                document.getElementById('currVent').textContent = ventVal + '%';
+            }
+            if(document.getElementById('dfVent')) {
+                document.getElementById('dfVent').textContent = ventVal + ' %';
+            }
+            if(devices.vent_01.fan_speed !== undefined){
+              const rf = document.getElementById('reqFan');
+              const kpiFan = document.getElementById('kpiFan');
+              if(rf) rf.textContent = Math.round(Number(devices.vent_01.fan_speed) * 100) + ' %';
+              if(kpiFan) kpiFan.textContent = Math.round(Number(devices.vent_01.fan_speed) * 100) + ' %';
+            }
+        }
+
+        if(devices.env_01 && typeof devices.env_01.humidity !== 'undefined'){
+          const h = Math.round(Number(devices.env_01.humidity));
+          if(document.getElementById('dfEnvHum')) document.getElementById('dfEnvHum').textContent = h + ' %';
+        }
+        if(devices.user_sensors && typeof devices.user_sensors === 'object'){
+          if(typeof devices.user_sensors.temperature !== 'undefined' && document.getElementById('dfUserTemp')){
+            document.getElementById('dfUserTemp').textContent = Number(devices.user_sensors.temperature).toFixed(1) + ' °C';
+          }
+          if(typeof devices.user_sensors.humidity !== 'undefined' && document.getElementById('dfUserHum')){
+            document.getElementById('dfUserHum').textContent = Math.round(Number(devices.user_sensors.humidity)) + ' %';
+          }
+        }
+    }catch(e){ console.warn('updateDeviceUI error:', e); }
+}
+function updateMetricsUI(metrics){
+  try{
+    if(!metrics) return;
+    const kpiTemp = document.getElementById('kpiTemp');
+    const kpiFan = document.getElementById('kpiFan');
+    const kpiLight = document.getElementById('kpiLight');
+    if(metrics.recommended){
+      if(metrics.recommended.temperature_c !== undefined){
+        const t = metrics.recommended.temperature_c;
+        if(kpiTemp) kpiTemp.textContent = t + ' °C';
+        const reqTemp = document.getElementById('reqTemp');
+        if(reqTemp) reqTemp.textContent = t + ' °C';
+      }
+      if(metrics.recommended.fan_speed !== undefined){
+        if(kpiFan) kpiFan.textContent = Math.round(metrics.recommended.fan_speed*100) + ' %';
+      }
+      if(metrics.recommended.lighting !== undefined){
+        if(kpiLight) kpiLight.textContent = Math.round(metrics.recommended.lighting*100) + ' %';
+      }
+    }
+    if(typeof metrics.last_energy !== 'undefined'){
+      const energyVal = document.getElementById('energyVal');
+      if(energyVal) energyVal.textContent = Number(metrics.last_energy).toFixed(3);
+      appendEnergyPoints(metrics.last_energy, 6);
+    }
+    if(metrics.mapped_summary){
+      renderMapped(metrics.mapped_summary);
+    }
+    if(metrics.avg_satisfaction !== undefined && metrics.avg_satisfaction !== null){
+      log(`平均满意度: ${metrics.avg_satisfaction}`);
+    }
+  }catch(e){ console.warn(e); }
+}
+
+/* ============== 关键修复：补充 updatePareto ============== */
+function updatePareto(cands){
+  try{
+    initChartsIfNeeded();
+    if(!window.paretoChart) { console.warn('paretoChart not ready'); return; }
+    const data = (cands||[]).map(c=>({
+      x: Number(c.energy_kwh||0),
+      y: Number(c.satisfaction||0),
+      label: c.id || '',
+      meta: { id: c.id || '' }
+    }));
+    const chosen = (window.latestResults && window.latestResults.chosen) || null;
+    window.paretoChart.data.datasets = [
+      { label:'candidates', data, pointBackgroundColor:'#27e1b6', pointBorderColor:'#0ea5a3', pointRadius:4 }
+    ];
+    if(chosen){
+      window.paretoChart.data.datasets.push({
+        label:'chosen',
+        data:[{ x:Number(chosen.energy_kwh||0), y:Number(chosen.satisfaction||0), label: chosen.id||'', meta:{id: chosen.id||''} }],
+        pointBackgroundColor:'#f59e0b', pointBorderColor:'#f59e0b', pointRadius:6
+      });
+    }
+    window.paretoChart.update();
+  }catch(e){ console.warn('updatePareto error', e); }
+}
+window.updatePareto = updatePareto;
+
+/* shim */
+if(typeof window.applySelected !== 'function'){
+  window.applySelected = async function(){
+    if(typeof window.applySelectedInternal === 'function') return window.applySelectedInternal();
+    if(typeof window.applyRecommend === 'function') return window.applyRecommend();
+    alert('applySelected 未实现（shim）。请刷新页面或检查脚本加载顺序。');
+    return { status: 'shim_noop' };
+  };
+}
+
+/* ================= NLP ================= */
+const INTENSITY_PHRASES = {
+  strong: ['非常冷','非常热','极热','极冷','非常','太','极其','十分'],
+  medium: ['冷一点','暖一点','降一点','升一点','降温','升温','一点点','稍降','稍升'],
+  weak: ['感觉有点','有点儿','有点','有些','稍微','略微','稍感']
+};
+const INTENSITY_LIST = {
+  strong: INTENSITY_PHRASES.strong.slice().sort((a,b)=>b.length-a.length),
+  medium: INTENSITY_PHRASES.medium.slice().sort((a,b)=>b.length-a.length),
+  weak: INTENSITY_PHRASES.weak.slice().sort((a,b)=>b.length-a.length)
+};
+const INTENSITY_FACTOR = { weak: 0.32, medium: 0.85, strong: 1.4 };
+
+const SEM_KEYWORDS_DIM = {
+  temperature: {
+    tokens: ['感觉冷','感觉热','热','暖','热一点','暖和','温暖','更热','升温','冷','凉','冷一点','凉快','寒冷','低','降低','降温','降一点','温度低一点','温度降低'],
+    polarity: function(token){
+      const cooler = ['冷','凉','冷一点','凉快','寒冷','低','降低','降温','降一点','温度低一点','温度降低','感觉冷'];
+      return cooler.includes(token) ? 'cool' : 'warm';
+    }
+  },
+  lighting: {
+    tokens: ['亮','更亮','亮一点','光亮','增加亮','开灯','亮点','暗','更暗','暗一点','关灯','减少亮'],
+    polarity: function(token){
+      const darker = ['暗','更暗','暗一点','关灯','减少亮'];
+      return darker.includes(token) ? 'darker' : 'brighter';
+    }
+  },
+  ventilation: {
+    tokens: ['通风','风大','换气','通风好','空气流通','不通风','闷','空气差','不透气'],
+    polarity: function(token){
+      const neg = ['不通风','闷','空气差','不透气'];
+      return neg.includes(token) ? 'vent_bad' : 'vent_good';
+    }
+  }
+};
+
+function detectSemanticSegments(text){
+  const lower = (text||'').toLowerCase();
+  const seg = { matches: [], intensities: { temperature:0, lighting:0, ventilation:0 } };
+  for(const level of ['weak','medium','strong']){
+    const list = INTENSITY_LIST[level];
+    for(const ph of list){
+      const idx = lower.indexOf(ph);
+      if(idx !== -1){
+        seg.matches.push({ token: ph, level });
+        const windowStart = Math.max(0, idx - 28);
+        const window = lower.slice(windowStart, idx + ph.length + 28);
+        let applied = false;
+        Object.entries(SEM_KEYWORDS_DIM).forEach(([dim, info])=>{
+          for(const tok of info.tokens){
+            if(window.indexOf(tok) !== -1){
+              const factor = INTENSITY_FACTOR[level];
+              if(dim === 'temperature'){
+                const pol = info.polarity(tok);
+                seg.intensities.temperature += (pol === 'cool' ? -factor : factor);
+              } else if(dim === 'lighting'){
+                const pol = info.polarity(tok);
+                seg.intensities.lighting += (pol === 'darker' ? -factor : factor);
+              } else {
+                seg.intensities.ventilation += (info.polarity(tok) === 'vent_bad' ? -factor : factor);
+              }
+              applied = true;
+              break;
+            }
+          }
+        });
+        if(!applied && /冷|热|暖|凉|升温|降温/.test(ph)){
+          const sign = /冷|凉|降/.test(ph) ? -1 : 1;
+          seg.intensities.temperature += sign * INTENSITY_FACTOR[level];
+        }
+      }
+    }
+  }
+  Object.entries(SEM_KEYWORDS_DIM).forEach(([dim, info])=>{
+    info.tokens.forEach(token=>{
+      const idx = lower.indexOf(token);
+      if(idx !== -1){
+        const pol = info.polarity(token);
+        seg.matches.push({ dim, token, polarity: pol, index: idx });
+        const windowStart = Math.max(0, idx - 16);
+        const window = lower.slice(windowStart, idx + token.length + 8);
+        let factor = 0.6;
+        for(const lvl of ['strong','medium','weak']){
+          for(const tok of INTENSITY_LIST[lvl]){
+            if(window.indexOf(tok) !== -1){
+              factor = INTENSITY_FACTOR[lvl];
+              break;
+            }
+          }
+          if(factor !== 0.6) break;
+        }
+        if(/感觉有点|感觉有些|感觉有点儿/.test(window)) factor = INTENSITY_FACTOR.weak;
+        if(dim === 'temperature'){
+          seg.intensities.temperature += (pol === 'cool' ? -factor : factor);
+        } else if(dim === 'lighting'){
+          seg.intensities.lighting += (pol === 'darker' ? -factor : factor);
+        } else {
+          seg.intensities.ventilation += (pol === 'vent_bad' ? -factor : factor);
+        }
+      }
+    });
+  });
+  return seg;
+}
+
+function parseSemanticWithIntensity(text){
+  const seg = detectSemanticSegments(text || '');
+  let w_t = 0.33, w_l = 0.33, w_v = 0.34;
+  const absT = Math.abs(seg.intensities.temperature || 0);
+  const absL = Math.abs(seg.intensities.lighting || 0);
+  const absV = Math.abs(seg.intensities.ventilation || 0);
+  const tot = absT + absL + absV;
+  if(tot > 0.0001){
+    const scale = 0.75;
+    w_t = (1-scale)*w_t + scale*(absT/tot);
+    w_l = (1-scale)*w_l + scale*(absL/tot);
+    w_v = (1-scale)*w_v + scale*(absV/tot);
+  }
+  const sumw = Math.max(0.0001, w_t + w_l + w_v);
+  w_t = Math.max(0, Math.min(1, w_t / sumw));
+  w_l = Math.max(0, Math.min(1, w_l / sumw));
+  w_v = Math.max(0, Math.min(1, w_v / sumw));
+  const rawSum = (seg.intensities.temperature||0) + (seg.intensities.lighting||0) + (seg.intensities.ventilation||0);
+  const satDelta = Number((Math.sign(rawSum) * Math.pow(Math.abs(rawSum), 1.3) * 0.12).toFixed(3));
+  return {
+    weights:{t:Number(w_t.toFixed(3)), l:Number(w_l.toFixed(3)), v:Number(w_v.toFixed(3)) },
+    intensities:{ temperature: Number((seg.intensities.temperature||0).toFixed(3)), lighting: Number((seg.intensities.lighting||0).toFixed(3)), ventilation: Number((seg.intensities.ventilation||0).toFixed(3)) },
+    matched: seg.matches,
+    satDelta
+  };
+}
+
+/* ================ User cards ================ */
+function wireUserCard(card){
+  const slider = card.querySelector('.sat-slider');
+  const val = card.querySelector('.sat-value');
+  const textarea = card.querySelector('textarea');
+  const preview = card.querySelector('.sem-preview');
+  if(slider) slider.addEventListener('input', ()=> val.textContent = slider.value + '%');
+
+  function updatePreview(){
+    const text = (textarea.value || '').trim();
+    const sem = parseSemanticWithIntensity(text);
+    if(preview){
+      preview.innerHTML = `<div>解析权重: t:${sem.weights.t} l:${sem.weights.l} v:${sem.weights.v} | satAdj: ${sem.satDelta}</div>
+        <div class="sem-keywords">匹配: ${sem.matched.map(m=> (m.dim?m.dim: 'phrase')+':'+m.token).join(', ') || '-'}</div>
+        <div class="sem-keywords">强度: temp=${sem.intensities.temperature} light=${sem.intensities.lighting} vent=${sem.intensities.ventilation}</div>`;
+    }
+  }
+
+  if(textarea) textarea.addEventListener('input', updatePreview);
+  if(slider) slider.addEventListener('input', updatePreview);
+  updatePreview();
+
+  const rem = card.querySelector('.remove-card');
+  if(rem) rem.addEventListener('click', ()=> {
+    const container = document.getElementById('userCardsArea');
+    if(container.querySelectorAll('.user-card').length > 1) card.remove();
+    else alert('至少保留一个用户卡');
+  });
+
+  const submit = card.querySelector('.submit-single');
+  if(submit) submit.addEventListener('click', async ()=>{
+    const id = card.dataset.id || '1';
+    const text = (textarea.value||'').trim();
+    const sat = Number((card.querySelector('.sat-slider')||{value:75}).value)/100.0;
+    const sem = parseSemanticWithIntensity(text);
+    const satAdj = Math.max(0, Math.min(1, sat + sem.satDelta));
+    const tempIntentDelta = calcTempDeltaFromText(text);
+    log(`单用户提交 -> id:${id} sat:${satAdj} sem=${JSON.stringify(sem.weights)} intensity=${JSON.stringify(sem.intensities)} tempIntent=${tempIntentDelta}`);
+    setLoading(submit, true);
+    try{
+      let resp;
+      if(backendAvailable) resp = await postJson('/submit_preferences', { users: [{ id, text, satisfaction: satAdj, semantic_weights: sem.weights, intensities: sem.intensities }] });
+      else resp = { mapped: [{ id, weights:sem.weights, explain:'本地映射(前端语义)', confidence:0.8 }] };
+      renderMapped(resp.mapped || []);
+      window.latestResults.mapped = resp;
+      showToast('单用户已提交');
+
+      /* 立即执行温度意图：后端在线则交给后端，离线则前端直接正向调整（热降温，冷升温） */
+      if(backendAvailable){
+        const needTempIntent = tempIntentDelta !== 0 || /冷|热|降温|升温|暖/.test(text);
+        if(needTempIntent){
+          try{ await postJson('/voice_command', { session_id:'mgr', user_id:'mgr', text }); }catch(e){}
+          try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+        }
+      }else{
+        applyTempDeltaToUI(tempIntentDelta);
+      }
+
+      await computeRecommend();
+      await runOptimize();
+    }catch(e){
+      log('单用户提交失败: ' + (e && e.message ? e.message : e));
+      showToast('提交失败: ' + (e && e.message ? e.message : e));
+    }finally{
+      setLoading(submit, false);
+    }
+  });
+}
+
+function addUserCard(initText='', initSat=75){
+  const container = document.getElementById('userCardsArea');
+  const idx = container.querySelectorAll('.user-card').length + 1;
+  const div = document.createElement('div');
+  div.className = 'user-card';
+  div.dataset.id = String(idx);
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>用户 ${idx}</strong></div>
+      <div style="display:flex;gap:6px">
+        <button class="small submit-single">提交</button>
+        <button class="small remove-card">移除</button>
+      </div>
+    </div>
+    <textarea placeholder="示例: 更凉一点；亮一点；通风好">${initText}</textarea>
+    <div class="sat-row">
+      <label class="muted">满意度：</label>
+      <input class="sat-slider" type="range" min="0" max="100" value="${initSat}">
+      <div class="sat-value">${initSat}%</div>
+    </div>
+    <div class="sem-preview" aria-live="polite"></div>
+  `;
+  container.appendChild(div);
+  wireUserCard(div);
+}
+
+/* ================ Charts ================ */
+let paretoChart = null;
+let energyChart = null;
+function initChartsIfNeeded(){
+  if(paretoChart && energyChart) return;
+  const paretoElem = document.getElementById('paretoChart');
+  const energyElem = document.getElementById('energyChart');
+  if(!paretoElem || !energyElem) return;
+  const paretoCtx = paretoElem.getContext('2d');
+  const energyCtx = energyElem.getContext('2d');
+  paretoChart = new Chart(paretoCtx, {
+    type:'scatter',
+    data:{datasets:[]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{ x:{title:{display:true,text:'能耗 (kWh)'}}, y:{title:{display:true,text:'满意度'}, min:0, max:1} },
+      plugins:{
+        tooltip:{callbacks:{label: ctx => { const d = ctx.raw; return `${d.label||''} energy:${d.x} sat:${d.y}` }}} ,
+        legend:{display:false}
+      },
+      onHover: (evt, elements) => {
+        if(elements.length > 0){
+          const raw = elements[0].element.$context.raw;
+          const id = raw.meta ? raw.meta.id : raw.label;
+          highlightCandidate(id);
+        } else {
+          document.querySelectorAll('.candidate-item').forEach(x=>x.classList.remove('hover'));
+        }
+      }
+    }
+  });
+  energyChart = new Chart(energyCtx, {
+    type:'line',
+    data:{labels:[], datasets:[]},
+    options:{responsive:true, maintainAspectRatio:false, scales:{x:{display:false}, y:{title:{display:true,text:'kWh'}}}}
+  });
+  window.paretoChart = paretoChart;
+  window.energyChart = energyChart;
+}
+
+/* ================ Render helpers ================ */
+function highlightCandidate(id){
+  if(!id) return;
+  document.querySelectorAll('.candidate-item').forEach(it=>{
+    it.classList.toggle('hover', it.dataset.cid === id);
+  });
+}
+function renderMapped(mapped){
+  const el = document.getElementById('mappedArea');
+  el.innerHTML = '';
+  if(!mapped || !mapped.length){ el.textContent = '无映射结果'; return; }
+  mapped.forEach(m=>{
+    const row = document.createElement('div');
+    row.className = 'small';
+    const w = m.weights || {};
+    row.textContent = `ID:${m.id} t:${w.t ?? '-'} l:${w.l ?? '-'} v:${w.v ?? '-'} | conf:${m.confidence || ''} | ${m.explain || ''}`;
+    el.appendChild(row);
+  });
+}
+function renderCompareTable(ids){
+  const area = document.getElementById('compareTableArea');
+  area.innerHTML = '';
+  const cands = (window.latestResults.optimize && window.latestResults.optimize.candidates) || [];
+  const rows = ids.map(id => cands.find(c=>c.id===id)).filter(Boolean);
+  if(!rows.length){ area.textContent = '未选中候选'; return; }
+  const tbl = document.createElement('table');
+  tbl.className = 'compare-table';
+  const thead = document.createElement('thead');
+  thead.innerHTML = '<tr><th>ID</th><th>温度 (°C)</th><th>照度</th><th>风速</th><th>能耗 (kWh)</th><th>满意度</th></tr>';
+  tbl.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  rows.forEach(r=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.id}</td><td>${r.t ?? '-'}</td><td>${typeof r.l==='number'?Math.round(r.l*100)+'%':'-'}</td><td>${typeof r.v==='number'?Math.round(r.v*100)+'%':'-'}</td><td>${r.energy_kwh ?? '-'}</td><td>${r.satisfaction ?? '-'}</td>`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  area.appendChild(tbl);
+}
+function renderCandidates(cands){
+  const list = document.getElementById('candidateList');
+  list.innerHTML = '';
+  if(!cands || !cands.length){ list.textContent = '当前无候选'; return; }
+  cands.forEach(c=>{
+    const item = document.createElement('div');
+    item.className = 'candidate-item';
+    item.dataset.cid = c.id || (c.label || Math.random().toString(36).slice(2));
+    item.innerHTML = `<div style="flex:1">${item.dataset.cid} | energy:${c.energy_kwh} kWh | sat:${c.satisfaction} | t:${c.t}</div><div style="margin-left:8px"><label class="muted"><input type="checkbox" class="cmp"> 对比</label></div>`;
+    const cb = item.querySelector('.cmp');
+    if(cb) cb.addEventListener('click', (ev)=>{ ev.stopPropagation(); });
+    item.addEventListener('click', (ev)=>{
+      if(compareKeyPressed){
+        const cb = item.querySelector('.cmp');
+        if(cb){ cb.checked = !cb.checked; item.classList.toggle('selected', cb.checked); }
+        const checked = Array.from(document.querySelectorAll('.candidate-item .cmp')).filter(x=>x.checked).map(ch => ch.closest('.candidate-item').dataset.cid);
+        window.latestResults.compare = checked;
+        renderCompareTable(checked);
+        log('比较候选: ' + JSON.stringify(checked));
+        return;
+      }
+      document.querySelectorAll('.candidate-item').forEach(x=>{ x.classList.remove('selected'); const cbox = x.querySelector('.cmp'); if(cbox) cbox.checked = false; });
+      item.classList.add('selected');
+      const cbox = item.querySelector('.cmp'); if(cbox) cbox.checked = false;
+      window.latestResults.chosen = c;
+      const chosenSummary = document.getElementById('chosenSummary');
+      if(chosenSummary) chosenSummary.textContent = `Chosen: ${item.dataset.cid} energy=${c.energy_kwh} sat=${c.satisfaction}`;
+      log(`选中候选 ${item.dataset.cid}`);
+      updatePareto(window.latestResults.optimize ? window.latestResults.optimize.candidates : []);
+    });
+    list.appendChild(item);
+  });
+}
+
+/* ================ Core flows ================ */
+async function submitPreferences(){
+  try{
+    const rawUsers = gatherUsers();
+    const users = rawUsers.map(u=>{
+      const sem = parseSemanticWithIntensity(u.text);
+      const satAdj = Math.max(0, Math.min(1, u.satisfaction + sem.satDelta));
+      return { id: u.id, text: u.text, satisfaction: satAdj, semantic_weights: sem.weights, intensities: sem.intensities };
+    });
+    log('提交偏好 -> users=' + JSON.stringify(users.map(u=>({id:u.id,sat:u.satisfaction,sem:u.semantic_weights,int:u.intensities}))));
+    setLoading(document.getElementById('btnSubmit'), true);
+    let resp;
+    if(backendAvailable) resp = await postJson('/submit_preferences', { users });
+    else resp = { mapped: users.map(u=>({ id:u.id, weights:u.semantic_weights, explain:'本地映射(前端语义)', confidence:0.8 })) };
+    window.latestResults.mapped = resp;
+    renderMapped(resp.mapped || []);
+    setActiveStep(2);
+    showToast('提交偏好完成');
+
+    /* 温度意图：在线交后端，离线本地调整一次（按第一条非零意图） */
+    if(backendAvailable){
+      for(const u of rawUsers){
+        const need = /冷|热|降温|升温|暖/.test(u.text||'');
+        if(need){
+          try{ await postJson('/voice_command', { session_id:'mgr', user_id:String(u.id||'mgr'), text: u.text||'' }); }catch(e){}
+        }
+      }
+      try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+    }else{
+      const first = rawUsers.find(u => calcTempDeltaFromText(u.text||'') !== 0);
+      if(first) applyTempDeltaToUI(calcTempDeltaFromText(first.text||''));
+    }
+
+    await runOptimize();
+    await computeRecommend();
+  }catch(e){
+    log('提交偏好失败: ' + (e && e.message ? e.message : e));
+    showToast('提交失败: ' + (e && e.message ? e.message : e));
+  }finally{
+    setLoading(document.getElementById('btnSubmit'), false);
+  }
+}
+
+async function runOptimize(){
+  try{
+    await __ensureChartJs();
+    initChartsIfNeeded();
+    const usersRaw = gatherUsers();
+    const users = usersRaw.map(u=>{
+      const sem = parseSemanticWithIntensity(u.text);
+      const satAdj = Math.max(0, Math.min(1, u.satisfaction + sem.satDelta));
+      return { id: u.id, text: u.text, satisfaction: satAdj, semantic_weights: sem.weights };
+    });
+    const mode = document.getElementById('optModeSelect').value || 'deterministic';
+    log('运行优化器 -> users=' + users.length + ' mode=' + mode);
+    setLoading(document.getElementById('btnOptimize'), true);
+    let resp;
+    if(backendAvailable) resp = await postJson('/optimize', { users, baseline_energy: 1.2, mode });
+    else {
+      const avg_user_sat = (users.length ? users.reduce((a,b)=>a + (b.satisfaction||0),0)/users.length : 0.6);
+      const cands = [];
+      for(let i=0;i<8;i++){
+        const satNoise = (Math.random()-0.5) * 0.08;
+        const sat = Math.max(0, Math.min(1, avg_user_sat * 0.9 + (1-avg_user_sat) * 0.05 + satNoise - i*0.02));
+        const energy = Number((1.0 + i*0.03 + (Math.random()-0.5)*0.06).toFixed(3));
+        const t = Number((19 + (Math.random()-0.5)*3 + i*0.12).toFixed(1));
+        const l = Number(Math.max(0.2, Math.min(1, 0.5 + (Math.random()-0.5)*0.15)).toFixed(3));
+        const v = Number(Math.max(0, Math.min(1, 1.0 - l - 0.05)).toFixed(3));
+        cands.push({ id:`cand_${i+1}`, t, l, v, energy_kwh: energy, satisfaction: Number(sat.toFixed(3)) });
+      }
+      resp = { candidates: cands, chosen: cands[0], algorithm:'local' };
+    }
+    window.latestResults.optimize = resp;
+    updatePareto(resp.candidates || []);
+    renderCandidates(resp.candidates || []);
+    if(resp.chosen){
+      window.latestResults.chosen = resp.chosen;
+      const chosenSummary = document.getElementById('chosenSummary');
+      if(chosenSummary) chosenSummary.textContent = `Chosen: ${resp.chosen.id} energy=${resp.chosen.energy_kwh} sat=${resp.chosen.satisfaction}`;
+      appendEnergyPoints(resp.chosen.energy_kwh, 12);
+      // 刷新一次设备状态，确保推荐=设备设定=滑块
+      try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+    }
+    setActiveStep(3);
+    showToast('优化完成（运行已完成状态已同步设备）');
+  }catch(e){
+    log('优化失败: ' + (e && e.message ? e.message : e));
+    showToast('优化失败: ' + (e && e.message ? e.message : e));
+  }finally{
+    setLoading(document.getElementById('btnOptimize'), false);
+  }
+}
+
+async function runSimulate(){
+  try{
+    initChartsIfNeeded();
+    log('开始运行并生成结果...');
+    setLoading(document.getElementById('btnSim'), true);
+    let resp;
+    if(backendAvailable) resp = await postJson('/simulate_full', { duration: 30, baseline_energy: 1.2 });
+    else resp = { status:'ok', energy_series:[1.12,1.14,1.16,1.18,1.20,1.19,1.21], timestamps: Array(7).fill().map((_,i)=>Math.floor(Date.now()/1000)-(6-i)*60), aggregate_satisfaction:0.82 };
+    window.latestResults.simulate = resp;
+    initChartsIfNeeded();
+    if(energyChart){
+      const labels = (resp.timestamps || []).map(ts => new Date(ts*1000).toLocaleTimeString());
+      energyChart.data.labels = labels;
+      energyChart.data.datasets = [{ label: 'baseline', data: resp.energy_series || [], borderColor: '#6ee7b7', backgroundColor: 'rgba(110,231,183,0.12)', tension:0.35 }];
+      energyChart.update();
+    }
+    const energyVal = document.getElementById('energyVal');
+    if(energyVal) energyVal.textContent = (resp.energy_series && resp.energy_series.length) ? resp.energy_series.slice(-1)[0].toFixed(3) : '—';
+    setActiveStep(4);
+    showToast('运行已完成并生成能耗数据');
+  }catch(e){
+    log('运行失败: ' + (e && e.message ? e.message : e));
+    showToast('运行失败: ' + (e && e.message ? e.message : e));
+  }finally{
+    setLoading(document.getElementById('btnSim'), false);
+  }
+}
+
+async function applySelectedInternal(){
+  try{
+    const chosen = window.latestResults && window.latestResults.chosen;
+    if(!chosen){ alert('请选择一个候选'); return; }
+    log('下发控制: ' + (chosen.id || JSON.stringify(chosen)));
+    setLoading(document.getElementById('applyBtn'), true);
+    let resp;
+    const controls = [];
+    if(chosen.t !== undefined) controls.push({ device_id: 'thermostat_01', setpoint: chosen.t });
+    if(chosen.l !== undefined) controls.push({ device_id: 'light_01', dimming: chosen.l });
+    if(chosen.v !== undefined) controls.push({ device_id: 'vent_01', fan_speed: chosen.v });
+    if(backendAvailable) resp = await postJson('/apply_control', { controls });
+    else resp = { status:'applied', applied: controls };
+    log('下发结果: ' + JSON.stringify(resp));
+    // 刷新状态，保证推荐=设备=滑块一致
+    try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+    setActiveStep(5);
+    showToast('已下发（运行已完成）');
+    return resp;
+  }catch(e){
+    log('下发失败: ' + (e && e.message ? e.message : e));
+    showToast('下发失败: ' + (e && e.message ? e.message : e));
+    throw e;
+  }finally{
+    setLoading(document.getElementById('applyBtn'), false);
+  }
+}
+window.applySelectedInternal = applySelectedInternal;
+
+/* ================ Recommendation ================ */
+async function computeRecommend(){
+  try{
+    const usersRaw = gatherUsers();
+    const users = usersRaw.map(u=>{
+      const sem = parseSemanticWithIntensity(u.text);
+      const satAdj = Math.max(0, Math.min(1, u.satisfaction + sem.satDelta));
+      return { id: u.id, text: u.text, satisfaction: satAdj, semantic_weights: sem.weights, intensities: sem.intensities, matched: sem.matched };
+    });
+
+    let aggTemp = 0, aggLight = 0, aggVent = 0;
+    if(users.length){
+      aggTemp = users.reduce((a,b)=>a + (b.intensities.temperature||0),0) / users.length;
+      aggLight = users.reduce((a,b)=>a + (b.intensities.lighting||0),0) / users.length;
+      aggVent = users.reduce((a,b)=>a + (b.intensities.ventilation||0),0) / users.length;
+    }
+
+    const baseTemp = 22.0;
+    const maxTempDelta = 3.5;
+    const suggestedTemp = Math.round(Math.max(18.0, Math.min(26.0, baseTemp - aggTemp * maxTempDelta)) * 10) / 10;
+    const baseLight = 0.6;
+    const suggestedLight = Math.round(Math.max(0.2, Math.min(1.0, baseLight + aggLight * 0.6)) * 1000) / 1000;
+    const baseVent = 0.6;
+    const suggestedVent = Math.round(Math.max(0.3, Math.min(1.0, baseVent + aggVent * 0.6)) * 1000) / 1000;
+
+    // 后端同步：推荐 = 实际设定（在线）
+    try{
+      if(backendAvailable){
+        await postJson('/recommend', { users, mapped: window.latestResults.mapped || [] });
+        const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); }
+      }
+    }catch(e){ console.warn('computeRecommend sync failed', e); }
+
+    const resp = { recommended: { temperature_c: suggestedTemp, lighting: suggestedLight, fan_speed: suggestedVent }, controls: [
+      { device_id:'thermostat_01', setpoint: suggestedTemp },
+      { device_id:'light_01', dimming: suggestedLight },
+      { device_id:'vent_01', fan_speed: suggestedVent }
+    ], explain: `aggInt temp=${aggTemp.toFixed(2)} light=${aggLight.toFixed(2)} vent=${aggVent.toFixed(2)}` };
+    window.latestResults.recommend = resp;
+
+    const reqTemp = document.getElementById('reqTemp');
+    const reqFan = document.getElementById('reqFan');
+    const reqLight = document.getElementById('reqLight');
+    const reqExplain = document.getElementById('reqExplain');
+    if(reqTemp) reqTemp.textContent = resp.recommended.temperature_c.toFixed(1) + ' °C';
+    if(reqFan) reqFan.textContent = Math.round(resp.recommended.fan_speed*100) + ' %';
+    if(reqLight) reqLight.textContent = Math.round(resp.recommended.lighting*100) + ' %';
+    if(reqExplain) reqExplain.textContent = resp.explain || '';
+
+    const kpiTemp = document.getElementById('kpiTemp');
+    const kpiFan = document.getElementById('kpiFan');
+    const kpiLight = document.getElementById('kpiLight');
+    if(kpiTemp) kpiTemp.textContent = resp.recommended.temperature_c.toFixed(1) + ' °C';
+    if(kpiFan) kpiFan.textContent = Math.round(resp.recommended.fan_speed*100) + ' %';
+    if(kpiLight) kpiLight.textContent = Math.round(resp.recommended.lighting*100) + ' %';
+
+    // 同步到右侧滑块（便于手动微调）
+    try{
+      const tr = document.getElementById('tempRange'); 
+      if(tr){ tr.value = Math.round(resp.recommended.temperature_c); document.getElementById('tempVal').textContent = Math.round(resp.recommended.temperature_c) + '°C'; }
+      const lr = document.getElementById('lightRange'); 
+      if(lr){ const lv = Math.round(resp.recommended.lighting*100); lr.value = lv; document.getElementById('lightVal').textContent = lv + '%'; }
+      const vr = document.getElementById('ventRange'); 
+      if(vr){ const vv = Math.round(resp.recommended.fan_speed*100); vr.value = vv; document.getElementById('ventVal').textContent = vv + '%'; }
+    }catch(_){}
+
+    showToast('计算推荐完成（已与设备设定同步）');
+    return resp;
+  }catch(e){
+    showToast('计算推荐失败: ' + (e && e.message ? e.message : e));
+    throw e;
+  }
+}
+window.applyRecommend = window.applyRecommend || (async function applyRecommend(){
+  try{
+    const rec = (window.latestResults && window.latestResults.recommend);
+    if(!rec){
+      showToast('无推荐数据可应用');
+      return { status: 'no_recommend_data' };
+    }
+    const controls = rec.controls || [];
+    if(!controls || !controls.length){
+      showToast('推荐中无可下发的控制（系统判定无需改变）');
+      return { status: 'no_controls' };
+    }
+    if(window.backendAvailable && typeof window.postJson === 'function'){
+      const resp = await window.postJson('/apply_control', { controls });
+      showToast('已下发推荐（后端）');
+      log('applyRecommend result: ' + JSON.stringify(resp));
+      // 刷新状态，保证推荐=设备=滑块一致
+      try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+      return resp;
+    } else {
+      log('applyRecommend local apply: ' + JSON.stringify(controls));
+      showToast('已本地下发推荐（未连接后端）');
+      return { status:'applied_local', applied: controls };
+    }
+  }catch(e){
+    console.error('applyRecommend error', e);
+    showToast('下发推荐失败: ' + (e && e.message ? e.message : e));
+    throw e;
+  }
+});
+
+/* ================ Apply device panel ================ */
+async function applyDevicePanelOnce(){
+  const btn = document.getElementById('applyDeviceBtn');
+  if(!btn) return;
+  const t = Number(document.getElementById('tempRange').value);
+  const l = Number(document.getElementById('lightRange').value)/100.0;
+  const v = Number(document.getElementById('ventRange').value)/100.0;
+  setLoading(btn, true);
+  try{
+    let resp;
+    if(window.backendAvailable){
+      resp = await postJson('/apply_control', { controls: [
+        { device_id:'thermostat_01', setpoint: t },
+        { device_id:'light_01', dimming: l },
+        { device_id:'vent_01', fan_speed: v }
+      ]});
+      try{ const st = await fetch('/status'); if(st.ok){ const sj = await st.json(); if(sj.devices) updateDeviceUI(sj.devices); } }catch(e){}
+    }else{
+      resp = { status:'applied_local', applied: [
+        { device_id:'thermostat_01', setpoint: t },
+        { device_id:'light_01', dimming: l },
+        { device_id:'vent_01', fan_speed: v }
+      ]};
+    }
+    log('设备控制已下发: ' + JSON.stringify(resp));
+    showToast('设备控制已下发（运行已完成）');
+  }catch(e){
+    showToast('下发失败: ' + (e && e.message ? e.message : e));
+    log('applyDevicePanelOnce error: ' + (e && e.message ? e.message : e));
+  }finally{
+    setLoading(btn, false);
+  }
+}
+
+/* ================ Compare run, refresh, history ================ */
+async function doSimulateCompare(opts){
+  opts = opts || { duration: 30, baseline: 1.2 };
+  const selected = window.latestResults.compare || [];
+  if(!selected || !selected.length || selected.length < 2){
+    showToast('请先按 C 并选择至少 2 个候选进行对比');
+    return;
+  }
+  const cands = (window.latestResults.optimize && window.latestResults.optimize.candidates) || [];
+  const items = selected.map(id => {
+    const cand = cands.find(x=>x.id===id);
+    if(!cand) return null;
+    return { label: cand.id, t: cand.t, l: cand.l, v: cand.v };
+  }).filter(Boolean);
+  if(!items.length){ showToast('未找到候选项数据，请重新运行优化器'); return; }
+
+  setLoading(document.getElementById('btnCompareSim'), true);
+  try{
+    let resp;
+    if(window.backendAvailable && typeof window.postJson === 'function'){
+      resp = await postJson('/simulate_compare', { items, duration: opts.duration, baseline_energy: opts.baseline });
+    } else {
+      const now = Math.floor(Date.now()/1000);
+      const timestamps = [];
+      const length = opts.duration || 30;
+      for(let i=0;i<length;i++) timestamps.push(now - (length - i) * 60);
+      const base = { label: 'baseline', data: [] };
+      for(let i=0;i<length;i++) base.data.push(Number((opts.baseline * (1.0 + 0.03 * Math.sin(i/3.1) + (Math.random()-0.5)*0.02)).toFixed(4)));
+      const series = [ base ];
+      items.forEach((it, idx)=>{
+        const factor = ((it.t || 22) - 22) * 0.01 + ((it.l || 0.6)-0.6)*0.05 + ((it.v || 0.6)-0.6)*0.04;
+        const s = { label: it.label || ('cand_'+idx), data: [] };
+        for(let i=0;i<length;i++){
+          const baseVal = opts.baseline * (1.0 + 0.03 * Math.sin(i/3.1));
+          const val = baseVal * (1.0 + factor + (Math.random()-0.5)*0.01);
+          s.data.push(Number(val.toFixed(4)));
+        }
+        series.push(s);
+      });
+      resp = { status:'ok', timestamps: timestamps, series: series };
+    }
+
+    if(resp && resp.series && window.energyChart){
+      const labels = (resp.timestamps || []).map(ts => new Date(ts*1000).toLocaleTimeString());
+      window.energyChart.data.labels = labels;
+      window.energyChart.data.datasets = resp.series.map((s,i)=>{
+        const palette = ['#6ee7b7','#60a5fa','#f59e0b','#f97316','#ef4444','#a78bfa','#34d399'];
+        const color = palette[i % palette.length];
+        return { label: s.label || ('s'+i), data: s.data || [], borderColor: color, backgroundColor: color + '33', tension:0.25, fill:false };
+      });
+      window.energyChart.update();
+    }
+    renderCompareTable(selected);
+    showToast('候选对比完成（运行数据展示）');
+  }catch(e){
+    console.error('doSimulateCompare error', e);
+    showToast('候选对比失败: ' + (e && e.message ? e.message : e));
+  }finally{
+    setLoading(document.getElementById('btnCompareSim'), false);
+  }
+}
+
+async function refreshResultsList(){
+  try{
+    const r1 = await fetch('/results_list');
+    const files = r1.ok ? (await r1.json()).files || [] : [];
+    const r2 = await fetch('/history_list');
+    const history = r2.ok ? (await r2.json()).files || [] : [];
+    const el = document.getElementById('resultsList');
+    el.innerHTML = '';
+    if(!files.length && !history.length){ el.textContent = '无历史文件'; return; }
+    files.forEach(f=>{
+      const row = document.createElement('div');
+      const a = document.createElement('a');
+      a.href = `/results/${encodeURIComponent(f.name)}`;
+      a.textContent = `${f.name} (${f.size_kb} KB)`;
+      a.target = '_blank';
+      row.appendChild(a);
+      el.appendChild(row);
+    });
+    if(history.length){
+      const hTitle = document.createElement('div'); hTitle.style.marginTop='8px'; hTitle.style.fontSize='12px'; hTitle.style.color='var(--muted)'; hTitle.textContent='DB 历史';
+      el.appendChild(hTitle);
+      history.forEach(h=>{
+        const row = document.createElement('div');
+        const a = document.createElement('a');
+        a.href = `/history/${h.id}`;
+        a.textContent = `${h.name} (id:${h.id})`;
+        a.target='_blank';
+        row.appendChild(a);
+        el.appendChild(row);
+      });
+    }
+  }catch(e){
+    const el = document.getElementById('resultsList');
+    if(el) el.textContent = '无法获取历史';
+    console.error(e);
+  }
+}
+
+/* ================ Utility & initialization ================ */
+function gatherUsers(){
+  const users = [];
+  document.querySelectorAll('#userCardsArea .user-card').forEach((card, idx)=>{
+    const id = card.dataset.id || (idx+1);
+    const text = (card.querySelector('textarea')||{value:''}).value.trim();
+    const sat = Number((card.querySelector('.sat-slider')||{value:75}).value)/100.0;
+    users.push({ id, text, satisfaction: Number(sat.toFixed(3)) });
+  });
+  return users;
+}
+
+document.addEventListener('keydown', (e)=>{
+  if(!e) return;
+  if(e.key && e.key.toLowerCase() === COMPARE_KEY) compareKeyPressed = true;
+});
+document.addEventListener('keyup', (e)=>{
+  if(!e) return;
+  if(e.key && e.key.toLowerCase() === COMPARE_KEY) compareKeyPressed = false;
+});
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await __ensureChartJs();
+  initChartsIfNeeded();
+  try{ const fb = document.getElementById('deviceFallback'); if(fb) fb.classList.add('dark-override'); }catch(e){}
+
+  const addBtn = document.getElementById('addUserBtn');
+  if(addBtn) addBtn.addEventListener('click', ()=> addUserCard('',70));
+  const clearBtn = document.getElementById('clearUsersBtn');
+  if(clearBtn) clearBtn.addEventListener('click', ()=>{ const c = document.getElementById('userCardsArea'); c.innerHTML=''; addUserCard('更凉一点',75); });
+  const startBtn = document.getElementById('btnStart');
+  if(startBtn) startBtn.addEventListener('click', pingBackend);
+  const submitBtn = document.getElementById('btnSubmit');
+  if(submitBtn) submitBtn.addEventListener('click', submitPreferences);
+  const optBtn = document.getElementById('btnOptimize');
+  if(optBtn) optBtn.addEventListener('click', runOptimize);
+  const simBtn = document.getElementById('btnSim');
+  if(simBtn) simBtn.addEventListener('click', runSimulate);
+  const applyBtn = document.getElementById('applyBtn');
+  if(applyBtn) applyBtn.addEventListener('click', ()=> { window.applySelected && window.applySelected(); });
+  const exportBtn = document.getElementById('exportBtn');
+  if(exportBtn) exportBtn.addEventListener('click', ()=>{
+    const obj = window.latestResults || {};
+    if(!obj.optimize && !obj.simulate && !obj.mapped){ alert('没有结果可导出'); return; }
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(obj, null, 2));
+    const a = document.createElement('a'); a.href = dataStr; a.download = 'wetune_results.json'; a.click();
+    showToast('已导出 JSON');
+  });
+  const saveBtn = document.getElementById('saveServerBtn');
+  if(saveBtn) saveBtn.addEventListener('click', async ()=>{
+    const obj = window.latestResults || {};
+    if(!obj.optimize && !obj.simulate && !obj.mapped){ alert('没有可保存结果'); return; }
+    try{
+      const resp = await postJson('/save_result', obj);
+      log('保存服务器: ' + JSON.stringify(resp));
+      showToast('已保存到服务器: ' + (resp.file || 'unknown'));
+      await refreshResultsList();
+    }catch(e){ showToast('保存失败: '+(e && e.message ? e.message : e)); }
+  });
+  const autoBtn = document.getElementById('autoRun');
+  if(autoBtn) autoBtn.addEventListener('click', async ()=>{
+    autoBtn.disabled = true;
+    try{ await autoDemoSequence();}catch(e){ console.error(e);} finally{ autoBtn.disabled = false; }
+  });
+  const resetBtn = document.getElementById('resetBtn');
+  if(resetBtn) resetBtn.addEventListener('click', async ()=>{ resetBtn.disabled=true; try{ await doReset(); }catch(e){ alert('重置失败:'+ (e && e.message ? e.message : e)); } finally{ resetBtn.disabled=false; }});
+  const tempRange = document.getElementById('tempRange');
+  if(tempRange) tempRange.addEventListener('input', e=> document.getElementById('tempVal').textContent = e.target.value + '°C');
+  const lightRange = document.getElementById('lightRange');
+  if(lightRange) lightRange.addEventListener('input', e=> document.getElementById('lightVal').textContent = e.target.value + '%');
+  const ventRange = document.getElementById('ventRange');
+  if(ventRange) ventRange.addEventListener('input', e=> document.getElementById('ventVal').textContent = e.target.value + '%');
+  const refreshBtn = document.getElementById('refreshResults');
+  if(refreshBtn) refreshBtn.addEventListener('click', refreshResultsList);
+  const calcReq = document.getElementById('btnCalcReq');
+  if(calcReq) calcReq.addEventListener('click', computeRecommend);
+  const applyReq = document.getElementById('btnApplyReq');
+  if(applyReq) applyReq.addEventListener('click', window.applyRecommend);
+  const compareBtn = document.getElementById('btnCompareSim');
+  if(compareBtn) compareBtn.addEventListener('click', ()=> doSimulateCompare());
+  const clearCompareBtn = document.getElementById('btnClearCompare');
+  if(clearCompareBtn) clearCompareBtn.addEventListener('click', ()=> { (document.querySelectorAll('.candidate-item .cmp')||[]).forEach(cb=>{ cb.checked=false; cb.closest('.candidate-item').classList.remove('selected'); }); window.latestResults.compare = []; renderCompareTable([]); });
+
+  addUserCard('更凉一点',75);
+  addUserCard('感觉有点闷',60);
+  try{ await pingBackend(); }catch(e){}
+  await refreshResultsList();
+  setActiveStep(1);
+  log('界面就绪，等待操作');
+
+  const applyDeviceBtn = document.getElementById('applyDeviceBtn');
+  if(applyDeviceBtn){
+    applyDeviceBtn.addEventListener('click', applyDevicePanelOnce);
+  }
+});
+
+/* helper */
+function setActiveStep(n){
+  document.querySelectorAll('.step').forEach(s=> s.classList.toggle('active', Number(s.getAttribute('data-step'))===n));
+}
+window.setActiveStep = setActiveStep;
+
+/* misc */
+function appendEnergyPoints(val,count=8){
+  if (window.__wetune_sse_guard && window.__wetune_sse_guard._lastEnergyTs){
+    const now = Date.now();
+    if (now - window.__wetune_sse_guard._lastEnergyTs < 700) { return; }
+    window.__wetune_sse_guard._lastEnergyTs = now;
+    if (count > 1) count = 1;
+  }
+  initChartsIfNeeded();
+  if(!energyChart) return;
+  for(let i=0;i<count;i++){
+    energyChart.data.labels.push('');
+    if(!energyChart.data.datasets[0]) energyChart.data.datasets[0]={label:'est',data:[]};
+    energyChart.data.datasets[0].data.push(Number((val*(0.88+Math.random()*0.24)).toFixed(3)));
+  }
+  if(energyChart.data.labels.length>60){
+    energyChart.data.labels = energyChart.data.labels.slice(-60);
+    energyChart.data.datasets[0].data = energyChart.data.datasets[0].data.slice(-60);
+  }
+  energyChart.update();
+  const energyVal = document.getElementById('energyVal');
+  if(energyVal) energyVal.textContent = Number(val).toFixed(3);
+}
+
+async function doReset(){
+  try{
+    if(window.paretoChart){ window.paretoChart.data.datasets.forEach(ds=>ds.data=[]); window.paretoChart.update(); }
+    if(window.energyChart){ window.energyChart.data.labels=[]; window.energyChart.data.datasets.forEach(ds=>ds.data=[]); window.energyChart.update(); }
+  }catch(e){ console.warn('chart reset', e); }
+  const mappedArea = document.getElementById('mappedArea'); if(mappedArea) mappedArea.textContent = '尚未提交偏好';
+  const candList = document.getElementById('candidateList'); if(candList) candList.innerHTML = '当前无候选';
+  const chosenSummary = document.getElementById('chosenSummary'); if(chosenSummary) chosenSummary.textContent = 'Chosen: —';
+  const logArea = document.getElementById('logArea'); if(logArea) logArea.innerHTML = '';
+  const ua = document.getElementById('userCardsArea'); if(ua){ ua.innerHTML=''; addUserCard('更凉一点',75); addUserCard('感觉有点闷',60); }
+  const tempRange = document.getElementById('tempRange'); if(tempRange){ tempRange.value = 23; document.getElementById('tempVal').textContent='23°C'; }
+  const lightRange = document.getElementById('lightRange'); if(lightRange){ lightRange.value = 60; document.getElementById('lightVal').textContent = '60%'; }
+  const ventRange = document.getElementById('ventRange'); if(ventRange){ ventRange.value = 60; document.getElementById('ventVal').textContent = '60%'; }
+  window.latestResults = {};
+  setActiveStep(1);
+  const energyVal = document.getElementById('energyVal'); if(energyVal) energyVal.textContent = '—';
+  try{ await refreshResultsList(); }catch(e){}
+  showToast('界面已重置');
+}
+
+async function promiseWithTimeout(promise, ms){
+  if(!promise) return Promise.resolve();
+  return new Promise((resolve, reject)=>{
+    const timer = setTimeout(()=> reject(new Error('timeout')), ms);
+    Promise.resolve(promise).then((v)=>{ clearTimeout(timer); resolve(v); }).catch((e)=>{ clearTimeout(timer); reject(e); });
+  });
+}
+
+async function autoDemoSequence(){
+  const steps = [
+    { name: 'pingBackend', fn: async ()=> { await pingBackend(); } },
+    { name: 'submitPreferences', fn: async ()=> { await submitPreferences(); } },
+    { name: 'runOptimize', fn: async ()=> { await runOptimize(); } },
+    { name: 'runSimulate', fn: async ()=> { await runSimulate(); } },
+    { name: 'computeRecommend', fn: async ()=> { await computeRecommend(); } },
+    { name: 'applyRecommend', fn: async ()=> { await applyRecommend(); } }
+  ];
+  const btn = document.getElementById('autoRun');
+  if(btn) btn.disabled = true;
+  setActiveStep(1);
+  log('自动演示启动');
+  for(const step of steps){
+    log(`自动演示: ${step.name} 开始`);
+    try{
+      await promiseWithTimeout(step.fn(), 15000);
+      log(`自动演示: ${step.name} 完成`);
+    }catch(err){
+      console.error(`自动演示: ${step.name} 失败`, err);
+      log(`自动演示: ${step.name} 失败: ${err && err.message ? err.message : err}`);
+    }
+    await new Promise(r=>setTimeout(r, 600));
+  }
+  setActiveStep(5);
+  showToast('自动演示完成');
+  if(btn) btn.disabled = false;
+}
+</script>
+</body>
+</html>
